@@ -32,14 +32,6 @@ if os.path.exists(CONFIG_PATH):
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         CONFIG = json.load(f)
 
-# Cloud safety: API key from env overrides config file (never commit secrets)
-if os.getenv("OPENROUTER_API_KEY"):
-    if "llm" not in CONFIG:
-        CONFIG["llm"] = {}
-    CONFIG["llm"]["api_key"] = os.getenv("OPENROUTER_API_KEY")
-if os.getenv("GROQ_API_KEY") and not CONFIG.get("llm", {}).get("api_key"):
-    CONFIG["llm"]["api_key"] = os.getenv("GROQ_API_KEY")
-
 SAFE_MODE = os.getenv("QUASAR_SAFE_MODE", "0") == "1"
 
 app = FastAPI(title="QUASAR AI")

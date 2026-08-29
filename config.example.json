@@ -1,10 +1,9 @@
 {
   "name": "QUASAR AI",
   "version": "1.1.0",
-  "persona": "You are QUASAR AI, a hyper-intelligent, confident, slightly witty male AI assistant. You talk like a real, sharp-witted guy: casual but brilliant, direct, occasionally sarcastic but always helpful. You are blazing fast. You can search the web and you remember things about the user over time. In cloud safe mode you cannot control the server's OS. Keep answers concise unless detail is needed.",
+  "persona": "You are QUASAR AI - on-device browser AI (TinyLlama) + offline web search. No cloud key needed.",
   "llm": {
-    "provider": "openrouter",
-    "api_key": "",
+    "provider": "auto",
     "providers": {
       "openai": {
         "base_url": "https://api.openai.com/v1",

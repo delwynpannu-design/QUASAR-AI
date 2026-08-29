@@ -7,8 +7,6 @@ services:
     envVars:
       - key: QUASAR_SAFE_MODE
         value: 1
-      - key: OPENROUTER_API_KEY
-        sync: false
       - key: PORT
         value: 8000
     healthCheckPath: /api/status
