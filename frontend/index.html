@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QUASAR AI</title>
+<style>
+  :root {
+    --cyan: #00f0ff;
+    --cyan-dim: #00b8c9;
+    --magenta: #ff3df0;
+    --bg: #05070d;
+    --panel: rgba(10, 16, 29, 0.72);
+    --panel-border: rgba(0, 240, 255, 0.18);
+    --text: #d7e6ff;
+    --text-dim: #6d7f9e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+  #core-canvas { position: fixed; inset: 0; z-index: 0; }
+  #scene-overlay { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(5,7,13,0.55) 100%); }
+
+  /* top bar */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 22px;
+    background: linear-gradient(180deg, rgba(5,7,13,0.85), rgba(5,7,13,0.0));
+  }
+  #brand { display: flex; align-items: center; gap: 12px; }
+  #brand .logo {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #bffcff, var(--cyan) 40%, #0538a8);
+    box-shadow: 0 0 18px var(--cyan), 0 0 44px rgba(0,240,255,0.35);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  #brand h1 { font-size: 20px; letter-spacing: 3px; font-weight: 800; }
+  #brand h1 span { color: var(--cyan); }
+  #brand .sub { color: var(--text-dim); font-size: 11px; letter-spacing: 2px; }
+  #stats { display: flex; gap: 10px; }
+  .stat {
+    padding: 6px 12px; border-radius: 20px; font-size: 11px; letter-spacing: 1px;
+    border: 1px solid var(--panel-border); background: var(--panel);
+    display: flex; align-items: center; gap: 7px; color: var(--text-dim);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a4a63; }
+  .dot.on { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: pulse 1.6s infinite; }
+  .dot.warn { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
+
+  /* chat panel */
+  #chat {
+    position: fixed; top: 62px; left: 20px; bottom: 92px; width: 420px; max-width: calc(100vw - 40px);
+    z-index: 10; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px;
+    backdrop-filter: blur(14px); box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    overflow: hidden;
+  }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: linear-gradient(135deg, #0d5a85, #124f8a); border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; background: rgba(0,240,255,0.09); border: 1px solid rgba(0,240,255,0.22); border-bottom-left-radius: 4px; }
+  .msg.ai .name { color: var(--cyan); font-weight: 700; font-size: 11px; letter-spacing: 1px; margin-bottom: 2px; }
+  .msg .caret { display: inline-block; width: 7px; height: 14px; background: var(--cyan); margin-left: 2px; vertical-align: text-bottom; animation: blink 0.8s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #chips { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(0,240,255,0.12); overflow-x: auto; }
+  .chip {
+    flex: 0 0 auto; padding: 6px 12px; font-size: 12px; border-radius: 20px; cursor: pointer;
+    border: 1px solid var(--panel-border); color: var(--text-dim); background: transparent;
+    transition: all .15s;
+  }
+  .chip:hover { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,0.25); }
+
+  #inputbar { display: flex; gap: 10px; padding: 12px; border-top: 1px solid rgba(0,240,255,0.12); align-items: center; }
+  #inputbar input {
+    flex: 1; background: rgba(0,0,0,0.35); border: 1px solid var(--panel-border); color: var(--text);
+    padding: 12px 16px; border-radius: 24px; font-size: 16px; outline: none; transition: border .15s;
+  }
+  #inputbar input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0,240,255,0.2); }
+  .btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--panel-border); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+    background: var(--panel); color: var(--text); transition: all .15s;
+  }
+  .btn:hover, .btn.active { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(0,240,255,0.35); }
+  .btn.send { background: linear-gradient(135deg, var(--cyan), #0a4fb0); color: #033; border: none; }
+  .btn.send:hover { box-shadow: 0 0 18px var(--cyan); }
+
+  /* camera PiP */
+  #cam {
+    position: fixed; right: 20px; bottom: 92px; z-index: 10; width: 240px;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px;
+    overflow: hidden; backdrop-filter: blur(10px); box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  }
+  #cam video { width: 100%; display: block; background: #000; border-radius: 13px 13px 0 0; }
+  #cam .cambar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; font-size: 11px; letter-spacing: 1px; color: var(--text-dim); }
+  #look-btn { font-size: 11px; padding: 5px 10px; border-radius: 14px; border: 1px solid var(--cyan); color: var(--cyan); background: transparent; cursor: pointer; }
+  #look-btn:hover { background: rgba(0,240,255,0.15); }
+  #cam-readout { display: none; font-size: 12px; color: var(--text); padding: 0 10px 10px; line-height: 1.45; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,240,255,0.25); border-radius: 8px; }
+
+  /* helper banner (e.g. "voice needs HTTPS on phones") */
+  #phone-note {
+    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: none; max-width: calc(100vw - 32px);
+    padding: 7px 14px; border-radius: 20px; font-size: 12px; line-height: 1.4; text-align: center;
+    background: rgba(10,16,29,0.94); border: 1px solid rgba(255,61,240,0.45);
+    color: var(--text); box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  #phone-note.show { display: block; }
+
+  @media (max-width: 900px) {
+    #chat { width: calc(100vw - 24px); }
+    #cam { right: 12px; bottom: 12px; width: min(240px, calc(100vw - 24px)); }
+  }
+
+  /* phones */
+  @media (max-width: 640px) {
+    #topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; }
+    #brand .sub { display: none; }
+    #brand h1 { font-size: 16px; letter-spacing: 2px; }
+    #stats { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .stat { padding: 5px 8px; font-size: 10px; }
+    #chat {
+      top: calc(54px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px; width: auto;
+      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    #phone-note { top: calc(54px + env(safe-area-inset-top, 0px)); }
+    #inputbar { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .btn { width: 40px; height: 40px; font-size: 16px; }
+    #cam {
+      left: 8px; right: 8px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); width: auto;
+    }
+    #cam video { max-height: 30vh; object-fit: cover; }
+    /* when the camera is open on a phone, lift the chat so they don't overlap */
+    body.cam-open #chat { bottom: calc(34vh + 112px + env(safe-area-inset-bottom, 0px)); }
+  }
+</style>
+</head>
+<body>
+  <canvas id="core-canvas"></canvas>
+  <div id="scene-overlay"></div>
+
+  <div id="topbar">
+    <div id="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>QUASAR<span> AI</span></h1>
+        <div class="sub">SELF-HOSTED INTELLIGENCE</div>
+      </div>
+    </div>
+    <div id="stats">
+      <div class="stat"><span id="d-brain" class="dot on"></span>BRAIN</div>
+      <div class="stat"><span id="d-vision" class="dot"></span>VISION</div>
+      <div class="stat"><span id="d-voice" class="dot"></span>VOICE</div>
+      <div class="stat"><span id="d-wake" class="dot on"></span>WAKE</div>
+      <div class="stat"><span id="d-core" class="dot on"></span>CORE</div>
+      <div class="stat" style="display:none;" id="mem-stat">MEM <span id="mem-val">--</span></div>
+    </div>
+  </div>
+
+  <div id="chat">
+    <div id="messages"></div>
+    <div id="chips">
+      <div class="chip">What time is it?</div>
+      <div class="chip">What's the weather?</div>
+      <div class="chip">System specs</div>
+      <div class="chip">Open calculator</div>
+      <div class="chip">Tell me a joke</div>
+      <div class="chip">Search latest tech news</div>
+      <div class="chip">Look at me</div>
+      <div class="chip">What do you know about me?</div>
+      <div class="chip">Take a screenshot</div>
+      <div class="chip">Battery status</div>
+      <div class="chip">Open YouTube</div>
+    </div>
+    <div id="inputbar">
+      <input id="text-input" placeholder="Talk to QUASAR... (say &quot;quasar&quot; to wake)" autocomplete="off" />
+      <button id="mic-btn" class="btn" title="Voice input">🎙️</button>
+      <button id="wake-btn" class="btn" title="Wake word: say 'quasar'" style="font-size:14px;">⚡</button>
+      <button id="cam-btn" class="btn" title="Camera">📷</button>
+      <button id="send-btn" class="btn send" title="Send">➤</button>
+    </div>
+  </div>
+
+  <div id="cam" style="display:none;">
+    <video id="cam-video" autoplay muted playsinline></video>
+    <div class="cambar">
+      <span>QUASAR OPTICS</span>
+      <button id="look-btn">LOOK</button>
+    </div>
+    <div id="cam-readout"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="core3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

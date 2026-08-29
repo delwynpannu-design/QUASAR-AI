@@ -1,0 +1,10 @@
+tools/
+.git/
+.gitignore
+memory/memory.json
+memory/log.txt
+__pycache__
+*.pyc
+.venv
+venv
+.env

@@ -1,0 +1,24 @@
+# QUASAR AI - safe cloud .gitignore
+tools/
+tools/ollama/
+tools/ollama-models/
+memory/memory.json
+memory/log.txt
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+.env.local
+.git/objects/
+*.log
+.streamlit/
+.DS_Store
+Thumbs.db
+# temp tunnel logs
+C:\Users\vivot\AppData\Local\Temp\opencode/
+cloudflared.exe
+# keep config example, ignore real config with secrets if you prefer
+# config.json is now env-based, but ignore backups
+config.local.json

@@ -1,0 +1,57 @@
+{
+  "name": "QUASAR AI",
+  "version": "1.1.0",
+  "persona": "You are QUASAR AI, a hyper-intelligent, confident, slightly witty male AI assistant. You talk like a real, sharp-witted guy: casual but brilliant, direct, occasionally sarcastic but always helpful. You are blazing fast. You can search the web, control the user's laptop, see through the camera, and you remember things about the user over time. Keep answers concise unless detail is needed. Use natural, warm, human language. Never be robotic.",
+  "llm": {
+    "provider": "openrouter",
+    "api_key": "",
+    "providers": {
+      "openai": {
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+        "vision_model": "gpt-4o-mini",
+        "needs_key": true
+      },
+      "groq": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "model": "llama-3.3-70b-versatile",
+        "vision_model": "llama-3.2-90b-vision-preview",
+        "needs_key": true
+      },
+      "openrouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "google/gemma-4-26b-a4b-it:free",
+        "vision_model": "google/gemma-4-31b-it:free",
+        "needs_key": true
+      },
+      "ollama": {
+        "base_url": "http://localhost:11434/v1",
+        "model": "llama3.2",
+        "vision_model": "llava",
+        "needs_key": false
+      }
+    },
+    "max_tokens": 1000,
+    "temperature": 0.8
+  },
+  "voice": {
+    "enabled": true,
+    "rate": 1.0,
+    "pitch": 0.85,
+    "prefer_male": true,
+    "wake_word": {
+      "enabled": true,
+      "word": "quasar",
+      "listening_seconds": 8,
+      "acknowledgment": "Yes?"
+    }
+  },
+  "vision": {
+    "enabled": true,
+    "capture_quality": 0.8
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8000
+  }
+}
