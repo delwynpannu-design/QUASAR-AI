@@ -196,8 +196,83 @@
     <div id="cam-readout"></div>
   </div>
 
+  <div id="brain-bar" style="position:fixed;top:48px;left:0;right:0;z-index:11;height:3px;background:rgba(0,240,255,0.15);display:none;"><div id="brain-progress" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--magenta));transition:width .2s;"></div></div>
+  <div id="brain-note" style="position:fixed;top:54px;left:50%;transform:translateX(-50%);z-index:11;display:none;max-width:90vw;padding:6px 12px;border-radius:14px;font-size:11px;letter-spacing:.5px;background:rgba(10,16,29,0.95);border:1px solid rgba(0,240,255,0.35);color:var(--text);text-align:center;"></div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="core3d.js"></script>
+  <script type="module">
+    // WebLLM browser brain - runs TinyLlama 1.1B on phone/laptop, no key, no server
+    import { CreateMLCEngine } from "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm";
+    const MODEL = "TinyLlama-1.1B-Chat-v1.0-q4f32_1-MLC"; // ~600MB, works on mobile + laptop
+    // Fallback smaller: "Qwen2-0.5B-Instruct-q4f32_1-MLC" ~400MB if needed
+    const bar = document.getElementById('brain-bar');
+    const prog = document.getElementById('brain-progress');
+    const note = document.getElementById('brain-note');
+    const dBrain = document.getElementById('d-brain');
+    let engine = null;
+    let ready = false;
+
+    function showNote(t, ms=4000){ note.textContent=t; note.style.display='block'; if(ms) setTimeout(()=>note.style.display='none', ms); }
+    function setProgress(p, t){
+      bar.style.display='block'; prog.style.width = Math.round(p*100)+'%';
+      if(t) showNote(t, 0);
+      if(p>=1) setTimeout(()=>{ bar.style.display='none'; note.style.display='none'; }, 1200);
+    }
+
+    async function initBrowserBrain(){
+      // Only on HTTPS or localhost (WebGPU needs secure context) - Render is HTTPS, laptop localhost is ok
+      if(!navigator.gpu && !('gpu' in navigator)){
+        console.log('[QUASAR] WebGPU not available, browser brain will use WASM fallback if possible');
+      }
+      try{
+        dBrain.classList.remove('on'); dBrain.classList.add('warn');
+        showNote('🧠 Loading on-device AI (TinyLlama ~600MB, once)...', 0);
+        setProgress(0.05, '⬇️ Downloading brain (one-time, cached)...');
+        engine = await CreateMLCEngine(MODEL, {
+          initProgressCallback: (p) => {
+            const pct = p.progress || 0;
+            const txt = p.text || 'loading...';
+            setProgress(pct, txt.slice(0,90));
+          }
+        });
+        ready = true;
+        window.QuasarBrowserLLM = {
+          ready: true,
+          engine,
+          chat: async (userText, onToken) => {
+            const persona = "You are QUASAR AI, a witty male assistant running 100% on-device (no cloud). You live in the user's browser on phone/laptop. Be concise, warm, brilliant. You can answer chat without web.";
+            const messages = [{role:"system", content: persona}, {role:"user", content: userText}];
+            let full="";
+            const stream = await engine.chat.completions.create({messages, stream:true, temperature:0.8, max_tokens:600});
+            for await (const chunk of stream){
+              const t = chunk.choices?.[0]?.delta?.content || "";
+              if(t){ full+=t; onToken && onToken(t); }
+            }
+            return full;
+          }
+        };
+        dBrain.classList.remove('warn'); dBrain.classList.add('on');
+        showNote('✅ On-device brain ready! Works offline on phone + laptop', 3500);
+        console.log('[QUASAR] Browser LLM ready:', MODEL);
+      }catch(e){
+        console.warn('[QUASAR] Browser brain failed:', e);
+        dBrain.classList.remove('on'); dBrain.classList.add('warn');
+        showNote('⚠️ On-device AI not supported on this browser, using cloud search fallback', 4000);
+        bar.style.display='none';
+        window.QuasarBrowserLLM = { ready:false, error: String(e) };
+      }
+    }
+    // Auto-start after UI loads - non-blocking
+    if('gpu' in navigator || navigator.userAgent.includes('Chrome') || navigator.userAgent.includes('Edge')){
+      // Delay 1.5s so 3D core + chat loads first
+      setTimeout(initBrowserBrain, 1500);
+    } else {
+      showNote('📱 Browser brain needs Chrome/Edge for on-device AI - using cloud fallback', 4000);
+      window.QuasarBrowserLLM = { ready:false };
+    }
+    window._quasarInitBrowserBrain = initBrowserBrain;
+  </script>
   <script src="app.js"></script>
 </body>
 </html>

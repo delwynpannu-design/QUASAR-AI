@@ -97,14 +97,45 @@
 
     function scrollDown() { messagesEl.scrollTop = messagesEl.scrollHeight; }
 
-    // ---------- Send / receive ----------
-    function send(text) {
+    // ---------- Send / receive (Browser LLM first, server fallback) ----------
+    async function tryBrowserLLM(text) {
+        const llm = window.QuasarBrowserLLM;
+        if (!llm || !llm.ready || !llm.engine) return false;
+        // Use browser brain for chat when server is offline/laptop-safe (no llm_connected) OR as primary
+        // Keep intents/web search on server for speed, but let browser handle pure chat
+        const isPureChat = !/^(search|google|look up|weather|open |battery|wifi|what.*time|date|joke|system|who are you)/i.test(text.trim());
+        if (!isPureChat && llmConnected) return false; // let server handle intents fast
+        try {
+            if (!currentMsg) currentMsg = addMsg('ai', '');
+            else { currentMsg.dataset.body=''; currentMsg.querySelector('span').textContent=''; }
+            // streaming via browser LLM
+            await llm.chat(text, (tok) => streamText(tok));
+            finalizeMsg();
+            return true;
+        } catch (e) {
+            console.warn('Browser LLM failed, fallback to server', e);
+            if (currentMsg) { currentMsg.remove(); currentMsg=null; }
+            return false;
+        }
+    }
+
+    async function send(text) {
         text = (text || '').trim();
         if (!text) return;
-        addMsg('user', text);
+        const userEl = addMsg('user', text);
+        // Render user immediately
+        userEl.querySelector('span').textContent = text;
+        userEl.dataset.body = text;
         inputEl.value = '';
+        // Try browser brain first (works on phone + laptop, no key, no server)
+        if (await tryBrowserLLM(text)) return;
+        // Fallback to server WebSocket (intents + web search + offline brain)
         if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ text }));
+        } else {
+            // No connection + no browser LLM -> local fallback
+            addMsg('ai', 'QUASAR offline - reconnecting... Try again in a sec. (Browser brain loading? Check top bar)');
+            setTimeout(connect, 800);
         }
     }
 
@@ -344,13 +375,20 @@
             .catch(() => {});
     }
 
-    // ---------- Status ----------
+    // ---------- Status (aware of browser brain) ----------
     function applyStatus(s) {
         llmConnected = !!s.llm_connected;
-        dBrain.classList.toggle('on', s.online !== false);
-        dBrain.classList.toggle('warn', !llmConnected);
-        if (llmConnected) { dBrain.classList.add('on'); dBrain.classList.remove('warn'); }
+        const browserReady = !!(window.QuasarBrowserLLM && window.QuasarBrowserLLM.ready);
+        // If either server LLM or browser LLM is ready, brain is ON
+        const brainOn = llmConnected || browserReady || s.online !== false;
+        dBrain.classList.toggle('on', brainOn);
+        dBrain.classList.toggle('warn', !brainOn);
+        if (browserReady) { dBrain.classList.add('on'); dBrain.classList.remove('warn'); dBrain.title = 'Browser AI ready (on-device)'; }
+        else if (llmConnected) { dBrain.title = 'Server AI connected'; }
+        else { dBrain.title = 'Server offline - browser AI loading...'; }
     }
+    // Poll for browser brain becoming ready
+    setInterval(()=>{ if(window.QuasarBrowserLLM && window.QuasarBrowserLLM.ready) applyStatus({online:true, llm_connected:false}); }, 2000);
     function renderStatus() {
         fetch('/api/status').then(r => r.json()).then(applyStatus).catch(() => {});
     }
